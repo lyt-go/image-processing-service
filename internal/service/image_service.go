@@ -59,20 +59,22 @@ func (s *Service) UpdateImage(id string, in model.Image) (*model.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	exist.Name = in.Name
-	exist.Format = in.Format
-	exist.Width = in.Width
-	exist.Height = in.Height
-	exist.SizeBytes = in.SizeBytes
-	exist.Status = in.Status
-	if err := exist.Validate(); err != nil {
+	// 在副本上应用变更并校验，避免校验失败时把坏值写回 store 里的原记录。
+	updated := *exist
+	updated.Name = in.Name
+	updated.Format = in.Format
+	updated.Width = in.Width
+	updated.Height = in.Height
+	updated.SizeBytes = in.SizeBytes
+	updated.Status = in.Status
+	if err := updated.Validate(); err != nil {
 		return nil, err
 	}
-	exist.UpdatedAt = time.Now()
-	if err := s.store.UpdateImage(exist); err != nil {
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateImage(&updated); err != nil {
 		return nil, err
 	}
-	return exist, nil
+	return &updated, nil
 }
 
 // ArchiveImage 归档一张图片。
