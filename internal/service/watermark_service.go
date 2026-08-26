@@ -70,16 +70,10 @@ func (s *Service) UpdateWatermark(id string, in model.Watermark) (*model.Waterma
 }
 
 func (s *Service) ToggleWatermark(id string) (*model.Watermark, error) {
-	w, err := s.store.GetWatermark(id)
-	if err != nil {
-		return nil, err
-	}
-	w.Enabled = !w.Enabled
-	w.UpdatedAt = time.Now()
-	if err := s.store.UpdateWatermark(w); err != nil {
-		return nil, err
-	}
-	return w, nil
+	// 委托给 store 在单把写锁内原子地完成读取-翻转-写回，
+	// 避免并发切换时多个 worker 读到同一旧值导致"偶数次切换变停用"
+	// 或对共享 Watermark 的数据竞争。
+	return s.store.ToggleWatermark(id)
 }
 
 func (s *Service) DeleteWatermark(id string) error {

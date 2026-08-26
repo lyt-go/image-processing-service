@@ -40,6 +40,7 @@ type Store interface {
 	GetWatermark(id string) (*model.Watermark, error)
 	ListWatermarks() []*model.Watermark
 	UpdateWatermark(w *model.Watermark) error
+	ToggleWatermark(id string) (*model.Watermark, error)
 	DeleteWatermark(id string) error
 
 	// process_record 处理记录
