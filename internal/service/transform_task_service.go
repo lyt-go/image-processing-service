@@ -10,8 +10,10 @@ import (
 )
 
 // WaitForTask 等待处理任务进入终态。
+// 当 ctx 被取消（例如客户端断开连接）时立即停止轮询并返回 ctx.Err()。
 func (s *Service) WaitForTask(ctx context.Context, id string, pollInterval time.Duration) (*model.TransformTask, error) {
-	_ = ctx
+	ticker := time.NewTicker(pollInterval)
+	defer ticker.Stop()
 	for {
 		task, err := s.store.GetTransformTask(id)
 		if err != nil {
@@ -20,7 +22,11 @@ func (s *Service) WaitForTask(ctx context.Context, id string, pollInterval time.
 		if task.Status == model.TaskSuccess || task.Status == model.TaskFailed {
 			return task, nil
 		}
-		time.Sleep(pollInterval)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-ticker.C:
+		}
 	}
 }
 
