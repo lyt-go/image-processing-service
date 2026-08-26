@@ -16,6 +16,12 @@ func (s *Service) CreateProcessRecord(in model.ProcessRecord) (*model.ProcessRec
 	if _, err := s.store.GetImage(in.ImageID); err != nil {
 		return nil, model.NewValidationError("image_id", "关联图片不存在")
 	}
+	// 任务编号如果填写了，就必须对应一个现存的处理任务，否则会产生游离记录。
+	if in.TaskID != "" {
+		if _, err := s.store.GetTransformTask(in.TaskID); err != nil {
+			return nil, model.NewValidationError("task_id", "关联处理任务不存在")
+		}
+	}
 	in.ID = idgen.Hex()
 	in.CreatedAt = time.Now()
 	if err := s.store.CreateProcessRecord(&in); err != nil {
