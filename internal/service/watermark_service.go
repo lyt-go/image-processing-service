@@ -54,19 +54,21 @@ func (s *Service) UpdateWatermark(id string, in model.Watermark) (*model.Waterma
 	if err != nil {
 		return nil, err
 	}
-	exist.Name = in.Name
-	exist.Text = in.Text
-	exist.Position = in.Position
-	exist.Opacity = in.Opacity
-	exist.Enabled = in.Enabled
-	if err := exist.Validate(); err != nil {
+	// 在副本上改动，确保 store 因冲突/校验失败拒绝写入时，原记录保持不变。
+	updated := *exist
+	updated.Name = in.Name
+	updated.Text = in.Text
+	updated.Position = in.Position
+	updated.Opacity = in.Opacity
+	updated.Enabled = in.Enabled
+	if err := updated.Validate(); err != nil {
 		return nil, err
 	}
-	exist.UpdatedAt = time.Now()
-	if err := s.store.UpdateWatermark(exist); err != nil {
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateWatermark(&updated); err != nil {
 		return nil, err
 	}
-	return exist, nil
+	return &updated, nil
 }
 
 func (s *Service) ToggleWatermark(id string) (*model.Watermark, error) {

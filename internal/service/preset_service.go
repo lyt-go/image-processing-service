@@ -54,18 +54,20 @@ func (s *Service) UpdatePreset(id string, in model.Preset) (*model.Preset, error
 	if err != nil {
 		return nil, err
 	}
-	exist.Name = in.Name
-	exist.Operation = in.Operation
-	exist.Params = in.Params
-	exist.Description = in.Description
-	if err := exist.Validate(); err != nil {
+	// 在副本上改动，确保 store 因冲突/校验失败拒绝写入时，原记录保持不变。
+	updated := *exist
+	updated.Name = in.Name
+	updated.Operation = in.Operation
+	updated.Params = in.Params
+	updated.Description = in.Description
+	if err := updated.Validate(); err != nil {
 		return nil, err
 	}
-	exist.UpdatedAt = time.Now()
-	if err := s.store.UpdatePreset(exist); err != nil {
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdatePreset(&updated); err != nil {
 		return nil, err
 	}
-	return exist, nil
+	return &updated, nil
 }
 
 func (s *Service) DeletePreset(id string) error {

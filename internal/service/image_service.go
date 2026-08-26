@@ -59,20 +59,22 @@ func (s *Service) UpdateImage(id string, in model.Image) (*model.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	exist.Name = in.Name
-	exist.Format = in.Format
-	exist.Width = in.Width
-	exist.Height = in.Height
-	exist.SizeBytes = in.SizeBytes
-	exist.Status = in.Status
-	if err := exist.Validate(); err != nil {
+	// 在副本上改动，确保 store 因校验失败拒绝写入时，原记录保持不变。
+	updated := *exist
+	updated.Name = in.Name
+	updated.Format = in.Format
+	updated.Width = in.Width
+	updated.Height = in.Height
+	updated.SizeBytes = in.SizeBytes
+	updated.Status = in.Status
+	if err := updated.Validate(); err != nil {
 		return nil, err
 	}
-	exist.UpdatedAt = time.Now()
-	if err := s.store.UpdateImage(exist); err != nil {
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateImage(&updated); err != nil {
 		return nil, err
 	}
-	return exist, nil
+	return &updated, nil
 }
 
 // ArchiveImage 归档一张图片。
@@ -81,12 +83,13 @@ func (s *Service) ArchiveImage(id string) (*model.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	img.Status = model.ImageStatusArchived
-	img.UpdatedAt = time.Now()
-	if err := s.store.UpdateImage(img); err != nil {
+	updated := *img
+	updated.Status = model.ImageStatusArchived
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateImage(&updated); err != nil {
 		return nil, err
 	}
-	return img, nil
+	return &updated, nil
 }
 
 // DeleteImage 删除图片，并追加删除记录。

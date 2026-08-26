@@ -54,16 +54,18 @@ func (s *Service) UpdateTag(id string, in model.Tag) (*model.Tag, error) {
 	if err != nil {
 		return nil, err
 	}
-	exist.Name = in.Name
-	exist.Color = in.Color
-	if err := exist.Validate(); err != nil {
+	// 在副本上改动，确保 store 因冲突/校验失败拒绝写入时，原记录保持不变。
+	updated := *exist
+	updated.Name = in.Name
+	updated.Color = in.Color
+	if err := updated.Validate(); err != nil {
 		return nil, err
 	}
-	exist.UpdatedAt = time.Now()
-	if err := s.store.UpdateTag(exist); err != nil {
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateTag(&updated); err != nil {
 		return nil, err
 	}
-	return exist, nil
+	return &updated, nil
 }
 
 func (s *Service) DeleteTag(id string) error {

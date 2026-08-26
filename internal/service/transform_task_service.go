@@ -67,14 +67,16 @@ func (s *Service) TransitionTask(id, to string, errMsg string) (*model.Transform
 	if !model.CanTransition(t.Status, to) {
 		return nil, model.NewValidationError("status", "非法的状态流转: "+t.Status+" -> "+to)
 	}
-	t.Status = to
-	t.ErrorMsg = errMsg
-	t.UpdatedAt = time.Now()
-	if err := s.store.UpdateTransformTask(t); err != nil {
+	// 在副本上改动，确保 store 拒绝写入时，原记录保持不变。
+	updated := *t
+	updated.Status = to
+	updated.ErrorMsg = errMsg
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateTransformTask(&updated); err != nil {
 		return nil, err
 	}
-	s.log.Infof("任务 %s 流转到 %s", t.ID, to)
-	return t, nil
+	s.log.Infof("任务 %s 流转到 %s", updated.ID, to)
+	return &updated, nil
 }
 
 // DeleteTransformTask 删除任务。
