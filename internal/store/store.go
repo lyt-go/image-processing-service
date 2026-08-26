@@ -26,6 +26,12 @@ type Store interface {
 	GetTransformTask(id string) (*model.TransformTask, error)
 	ListTransformTasks() []*model.TransformTask
 	UpdateTransformTask(t *model.TransformTask) error
+	// TransitionTransformTask 原子地推进任务状态（compare-and-set）。
+	// 在同一临界区内完成读当前状态 -> 校验流转合法性 -> 写回，确保并发推进时
+	// 同一次状态变化只生效一次。
+	// 任务不存在返回 ErrNotFound；当前状态已是 to 或当前状态 -> to 非法
+	// 返回 ErrConflict；否则更新并返回更新后的任务快照。
+	TransitionTransformTask(id, to, errMsg string) (*model.TransformTask, error)
 	DeleteTransformTask(id string) error
 
 	// preset 处理预设
