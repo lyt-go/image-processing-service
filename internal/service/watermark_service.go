@@ -54,14 +54,16 @@ func (s *Service) UpdateWatermark(id string, in model.Watermark) (*model.Waterma
 	if err != nil {
 		return nil, err
 	}
+	// 先对入参做完整校验，校验失败时不得改动已有记录，
+	// 否则会把半截修改留在存储里（如透明度越界但名称/文本已被写入）。
+	if err := in.Validate(); err != nil {
+		return nil, err
+	}
 	exist.Name = in.Name
 	exist.Text = in.Text
 	exist.Position = in.Position
 	exist.Opacity = in.Opacity
 	exist.Enabled = in.Enabled
-	if err := exist.Validate(); err != nil {
-		return nil, err
-	}
 	exist.UpdatedAt = time.Now()
 	if err := s.store.UpdateWatermark(exist); err != nil {
 		return nil, err
