@@ -90,11 +90,11 @@ func (s *Service) ArchiveImage(id string) (*model.Image, error) {
 }
 
 // DeleteImage 删除图片，并追加删除记录。
+// 顺序为「先写删除记录、后删图片」：删除为不可逆操作，必须保证审计记录落库成功后再执行，
+// 否则一旦记录写入失败而图片已被删除，将留下无法追溯的删除操作。任何一步失败都直接返回错误，
+// 让调用方明确感知审计未完成并可重试。
 func (s *Service) DeleteImage(id string) error {
 	if _, err := s.store.GetImage(id); err != nil {
-		return err
-	}
-	if err := s.store.DeleteImage(id); err != nil {
 		return err
 	}
 	rec := &model.ProcessRecord{
@@ -104,6 +104,16 @@ func (s *Service) DeleteImage(id string) error {
 		Result:    "deleted",
 		CreatedAt: time.Now(),
 	}
-	_ = s.store.CreateProcessRecord(rec)
+	if err := s.store.CreateProcessRecord(rec); err != nil {
+		return err
+	}
+	if err := s.store.DeleteImage(id); err != nil {
+		// 图片删除失败时回滚刚写入的审计记录，避免悬挂记录。
+		if delErr := s.store.DeleteProcessRecord(rec.ID); delErr != nil {
+			s.log.Errorf("删除图片 %s 失败后回滚审计记录 %s 失败: %v", id, rec.ID, delErr)
+		}
+		return err
+	}
+	s.log.Infof("删除图片 %s，审计记录 %s", id, rec.ID)
 	return nil
 }
